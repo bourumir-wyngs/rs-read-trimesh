@@ -4,7 +4,6 @@ use ply_rs_bw::ply::{DefaultElement, Property};
 use std::io::Cursor;
 use std::path::Path;
 use stl_io::read_stl;
-use tobj;
 
 mod dae_validation;
 mod file_read;
@@ -186,8 +185,8 @@ use parry_31::shape::{TriMesh, TriMeshFlags};
 ///
 /// * `file_path` - A string slice that represents the path to the input file containing the 3D mesh.
 /// * `scale` - A floating-point value used to apply scaling to the vertex data.
-///             If `scale` is 1.0, no scaling is applied. For ply files scaling is more part of
-///             the format, as they are unit-agnostic and may come in meters, millimeters or inches.
+///   If `scale` is 1.0, no scaling is applied. For ply files scaling is more part of
+///   the format, as they are unit-agnostic and may come in meters, millimeters or inches.
 ///
 /// This function applies flags FIX_INTERNAL_EDGES and MERGE_DUPLICATE_VERTICES. For precise control
 /// over flags, use `load_trimesh_with_flags`
@@ -309,12 +308,12 @@ pub fn load_trimesh_with_flags(
         feature = "parry_31"
     ))]
     {
-        return TriMesh::with_flags(vertices, indices, flags).map_err(|e| e.to_string());
+        TriMesh::with_flags(vertices, indices, flags).map_err(|e| e.to_string())
     }
 
     #[cfg(any(feature = "parry13", feature = "parry17"))]
     {
-        return Ok(TriMesh::with_flags(vertices, indices, flags));
+        Ok(TriMesh::with_flags(vertices, indices, flags))
     }
 }
 
@@ -598,7 +597,8 @@ where
                     ));
                 }
 
-                if flat_indices.len() % 3 != 0 {
+                let (faces, remainder) = flat_indices.as_chunks::<3>();
+                if !remainder.is_empty() {
                     return Err(format!(
                         "Invalid triangle index count {} in glTF file '{}': expected a multiple of three",
                         flat_indices.len(),
@@ -608,13 +608,9 @@ where
 
                 // Each local index is below count, and offset + count fits in u32.
                 // Negative scaling (det(mat) < 0): flip the faces so they stay CCW.
-                indices.extend(flat_indices.chunks_exact(3).map(|face| {
-                    let (b, c) = if mirrored { (2, 1) } else { (1, 2) };
-                    [
-                        face[0] + index_offset,
-                        face[b] + index_offset,
-                        face[c] + index_offset,
-                    ]
+                indices.extend(faces.iter().map(|&[a, b, c]| {
+                    let face = if mirrored { [a, c, b] } else { [a, b, c] };
+                    face.map(|index| index + index_offset)
                 }));
             }
         }
@@ -744,18 +740,11 @@ where
         let mesh = model.mesh;
 
         // Extract vertices
-        vertices.extend(
-            mesh.positions
-                .chunks_exact(3)
-                .map(|chunk| [chunk[0], chunk[1], chunk[2]].into()),
-        );
+        let (positions, _) = mesh.positions.as_chunks::<3>();
+        vertices.extend(positions.iter().copied().map(V::from));
 
         // Extract indices (assume triangulated mesh)
-        indices.extend(
-            mesh.indices
-                .chunks_exact(3)
-                .map(|chunk| [chunk[0], chunk[1], chunk[2]]),
-        );
+        indices.extend_from_slice(mesh.indices.as_chunks::<3>().0);
     }
 
     Ok((vertices, indices))
@@ -789,22 +778,15 @@ where
                         for input in vertices.inputs.iter() {
                             if input.semantic == Semantic::Position {
                                 let source_uri = input.source.to_string();
-                                let source_id =
-                                    source_uri.strip_prefix('#').unwrap_or(&*source_uri);
+                                let source_id = source_uri.strip_prefix('#').unwrap_or(&source_uri);
 
                                 for source in mesh.sources.iter() {
-                                    if let Some(id) = &source.id {
-                                        if id == &source_id {
-                                            if let Some(positions) = &source.array {
-                                                if let ArrayElement::Float(positions) = positions {
-                                                    mesh_vertices.reserve(positions.len() / 3);
-                                                    for pos in positions.chunks_exact(3) {
-                                                        mesh_vertices
-                                                            .push([pos[0], pos[1], pos[2]].into());
-                                                    }
-                                                }
-                                            }
-                                        }
+                                    if source.id.as_deref() != Some(source_id) {
+                                        continue;
+                                    }
+                                    if let Some(ArrayElement::Float(positions)) = &source.array {
+                                        let (vertices, _) = positions.as_chunks::<3>();
+                                        mesh_vertices.extend(vertices.iter().copied().map(V::from));
                                     }
                                 }
                             }
