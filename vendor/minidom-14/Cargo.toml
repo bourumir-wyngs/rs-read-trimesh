@@ -10,7 +10,6 @@ authors = [
   "Maxime “pep” Buquet <pep@bouah.net>",
 ]
 description = "A small, simple DOM implementation on top of quick-xml, targeting the subset of XML useful for XMPP"
-homepage = "https://github.com/digama0/minidom-14"
 repository = "https://github.com/digama0/minidom-14"
 documentation = "https://docs.rs/minidom-14"
 readme = "README.md"

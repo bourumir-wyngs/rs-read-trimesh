@@ -1,6 +1,6 @@
 [package]
 name = "rs-read-trimesh"
-version = "2.1.1"
+version = "2.1.2"
 authors = ["Bourumir Wyngs"]
 description = "A reader for loading 3D meshes from PLY, STL, DAE (Collada) and OBJ into Parry Trimesh."
 homepage = "https://github.com/bourumir-wyngs/rs-read-trimesh"
@@ -13,7 +13,7 @@ edition = "2024"
 
 [dependencies]
 ply-rs-bw = "4.0"
-stl_io = ">= 0.6, <= 0.11"
+stl_io = ">= 0.6, < 0.12" # range tested
 tobj = "4.0"
 dae-parser = "0.11.0"
 quick-xml = "0.41"

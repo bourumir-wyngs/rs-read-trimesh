@@ -27,6 +27,7 @@ use std::str;
 use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, Event};
 use quick_xml::Reader as EventReader;
 use quick_xml::Writer as EventWriter;
+use quick_xml::XmlVersion;
 
 use std::io::BufRead;
 
@@ -37,7 +38,7 @@ use std::slice;
 /// helper function to escape a `&[u8]` and replace all
 /// xml special characters (<, >, &, ', ") with their corresponding
 /// xml escaped value.
-pub fn escape(raw: &[u8]) -> Cow<[u8]> {
+pub fn escape(raw: &[u8]) -> Cow<'_, [u8]> {
     let mut escapes: Vec<(usize, &'static [u8])> = Vec::new();
     let mut bytes = raw.iter();
     fn to_escape(b: u8) -> bool {
@@ -241,7 +242,7 @@ impl Element {
     /// assert_eq!(iter.next().unwrap(), ("a", "b"));
     /// assert_eq!(iter.next(), None);
     /// ```
-    pub fn attrs(&self) -> Attrs {
+    pub fn attrs(&self) -> Attrs<'_> {
         Attrs {
             iter: self.attributes.iter(),
         }
@@ -249,7 +250,7 @@ impl Element {
 
     /// Returns an iterator over the attributes of this element, with the value being a mutable
     /// reference.
-    pub fn attrs_mut(&mut self) -> AttrsMut {
+    pub fn attrs_mut(&mut self) -> AttrsMut<'_> {
         AttrsMut {
             iter: self.attributes.iter_mut(),
         }
@@ -611,13 +612,13 @@ impl Element {
     /// assert_eq!(iter.next(), None);
     /// ```
     #[inline]
-    pub fn nodes(&self) -> Nodes {
+    pub fn nodes(&self) -> Nodes<'_> {
         self.children.iter()
     }
 
     /// Returns an iterator over mutable references to every child node of this element.
     #[inline]
-    pub fn nodes_mut(&mut self) -> NodesMut {
+    pub fn nodes_mut(&mut self) -> NodesMut<'_> {
         self.children.iter_mut()
     }
 
@@ -637,7 +638,7 @@ impl Element {
     /// assert_eq!(iter.next(), None);
     /// ```
     #[inline]
-    pub fn children(&self) -> Children {
+    pub fn children(&self) -> Children<'_> {
         Children {
             iter: self.children.iter(),
         }
@@ -645,7 +646,7 @@ impl Element {
 
     /// Returns an iterator over mutable references to every child element of this element.
     #[inline]
-    pub fn children_mut(&mut self) -> ChildrenMut {
+    pub fn children_mut(&mut self) -> ChildrenMut<'_> {
         ChildrenMut {
             iter: self.children.iter_mut(),
         }
@@ -666,7 +667,7 @@ impl Element {
     /// assert_eq!(iter.next(), None);
     /// ```
     #[inline]
-    pub fn texts(&self) -> Texts {
+    pub fn texts(&self) -> Texts<'_> {
         Texts {
             iter: self.children.iter(),
         }
@@ -674,7 +675,7 @@ impl Element {
 
     /// Returns an iterator over mutable references to every text node of this element.
     #[inline]
-    pub fn texts_mut(&mut self) -> TextsMut {
+    pub fn texts_mut(&mut self) -> TextsMut<'_> {
         TextsMut {
             iter: self.children.iter_mut(),
         }
@@ -891,7 +892,9 @@ fn build_element<R: BufRead>(
         .map(|o| {
             let o = o?;
             let key = str::from_utf8(o.key.0)?.to_owned();
-            let value = o.decode_and_unescape_value(reader.decoder())?.to_string();
+            let value = o
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())?
+                .into_owned();
             Ok((key, value))
         })
         .filter(|o| match *o {
