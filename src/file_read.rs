@@ -200,18 +200,16 @@ mod tests {
         began.recv_timeout(Duration::from_secs(1)).unwrap();
         assert!(caller.join().unwrap().unwrap_err().contains("timed out"));
         assert_eq!(*workers.active.lock().unwrap(), 1);
-        let error =
-            run_on::<()>(&workers, Instant::now() + Duration::from_millis(30), || {
-                panic!("saturated workers must not run additional work")
-            })
-            .unwrap_err();
+        let error = run_on::<()>(&workers, Instant::now() + Duration::from_millis(30), || {
+            panic!("saturated workers must not run additional work")
+        })
+        .unwrap_err();
         assert!(error.contains("timed out"));
         release.send(()).unwrap();
         done.recv_timeout(Duration::from_secs(1)).unwrap();
         // Reserving the next slot also waits for the old worker to drop it.
         assert_eq!(
-            run_on(&workers, Instant::now() + Duration::from_secs(1), || Ok(42))
-                .unwrap(),
+            run_on(&workers, Instant::now() + Duration::from_secs(1), || Ok(42)).unwrap(),
             42
         );
     }

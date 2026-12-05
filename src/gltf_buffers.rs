@@ -1,4 +1,6 @@
-use crate::file_read::{MAX_DOCUMENT_BYTES, TIMEOUT, read_regular_file, run_with_deadline, time_left};
+use crate::file_read::{
+    MAX_DOCUMENT_BYTES, TIMEOUT, read_regular_file, run_with_deadline, time_left,
+};
 use cap_std::fs::Dir;
 use gltf::buffer::{Data, Source};
 use std::path::Path;
@@ -224,5 +226,4 @@ mod tests {
             assert_eq!(buffers[0].len(), 8);
         }
     }
-
 }
